@@ -71,6 +71,10 @@ fn frame() {
   `#[global_allocator] static A: sismo::alloc::Counting = sismo::alloc::Counting::system();`
 - `handle.dump_flight_recorder("bug")` writes the in-memory history to a
   file, ready to send from a client device that you cannot reach over LAN.
+- With the `crash` feature, `.capture_crashes(true)` also dumps it when
+  the process dies on a fatal signal (`SIGSEGV`, `SIGABRT`, ...) or an
+  unhandled Windows exception, as `<stem>-<signal>-crash.sismo` next to
+  the panic dumps; the core dump or crash dialog still happens after.
 
 ### Freya
 
