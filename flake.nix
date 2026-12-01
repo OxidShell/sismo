@@ -65,6 +65,8 @@
           summary = "Timeline, flamegraph, functions and logs for sismo recordings and live apps";
           homepage = "https://github.com/SergioRibera/sismo";
           bundleId = "rs.sergioribera.sismo";
+          # Every format renders its own icon from it (hicolor, .icns, .ico).
+          icon = ./assets/icon.png;
           macos.minimumSystemVersion = "11.0";
           # Pinned so every future MSI upgrades the previous install.
           windows.upgradeCode = "F0C2CAD2-BF1F-43D0-8429-08734D9A45AD";
