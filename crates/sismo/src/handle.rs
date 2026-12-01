@@ -171,6 +171,13 @@ fn start(config: Config) -> Result<Handle, InstallError> {
     if config.capture_panics {
         crate::panic::install_hook();
     }
+    #[cfg(all(feature = "crash", any(unix, windows)))]
+    if config.capture_crashes
+        && let (Some(dir), Some(ring)) = (handle.dump_dir(), handle.ring())
+    {
+        let stem = registry.session().file_stem(FileStamp::now());
+        crate::fatal::arm(dir, &stem, Arc::clone(ring));
+    }
     #[cfg(all(feature = "stdio", unix))]
     if config.capture_stdio {
         crate::stdio::capture().map_err(InstallError::Stdio)?;
@@ -330,6 +337,8 @@ impl Handle {
     /// recorder can be installed again afterwards.
     pub fn shutdown(&self) {
         let _lifecycle = LIFECYCLE.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(all(feature = "crash", any(unix, windows)))]
+        crate::fatal::disarm();
         thread::flush_current();
         ACTIVE.store(false, Ordering::Release);
         set_sender(None);

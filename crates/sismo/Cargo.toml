@@ -19,6 +19,9 @@ net = ["dep:zudp", "dep:tokio"]
 istmo = ["dep:istmo-core"]
 # Records every `#[hotpath::measure]` scope through hotpath's function sink.
 hotpath = ["dep:hotpath", "hotpath/hotpath-sink"]
+# Dumps the flight recorder on fatal signals (Unix) and unhandled
+# exceptions (Windows) too, not only on panics.
+crash = ["dep:libc", "dep:windows-sys"]
 
 [dependencies]
 sismo-format.workspace = true
@@ -37,7 +40,11 @@ hotpath = { workspace = true, optional = true }
 [target.'cfg(target_os = "android")'.dependencies]
 libc.workspace = true
 
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Kernel"], optional = true }
+
 [dev-dependencies]
+libc.workspace = true
 log.workspace = true
 tracing-subscriber = { workspace = true }
 hotpath.workspace = true
@@ -52,6 +59,10 @@ required-features = ["log"]
 [[test]]
 name = "record"
 required-features = ["log"]
+
+[[test]]
+name = "fatal"
+required-features = ["crash"]
 
 [[test]]
 name = "hotpath_bridge"

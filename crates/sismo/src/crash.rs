@@ -1,5 +1,5 @@
-//! Crash reports: flight recorder dumps written when the app panicked,
-//! kept on disk until a viewer fetches or the app deletes them.
+//! Crash reports: flight recorder dumps written when the app panicked or
+//! died on a fatal signal or exception, kept on disk until a viewer fetches or the app deletes them.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,13 @@ use std::time::UNIX_EPOCH;
 
 /// File name suffix of a dump written on panic.
 pub(crate) const SUFFIX: &str = "-panic.sismo";
+/// File name suffix of a dump written on a fatal signal or exception
+/// (`<stem>-<signal>-crash.sismo`).
+pub(crate) const CRASH_SUFFIX: &str = "-crash.sismo";
+
+fn is_report(name: &str) -> bool {
+    name.ends_with(SUFFIX) || name.ends_with(CRASH_SUFFIX)
+}
 /// Reports kept on disk; older ones are deleted when a new one is written.
 const KEEP: usize = 5;
 
@@ -41,7 +48,7 @@ pub fn crash_reports(dir: &Path) -> Vec<CrashReport> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
-            if !name.ends_with(SUFFIX) {
+            if !is_report(&name) {
                 return None;
             }
             let meta = entry.metadata().ok()?;
@@ -62,7 +69,7 @@ pub fn crash_reports(dir: &Path) -> Vec<CrashReport> {
 /// plain crash report file name.
 pub(crate) fn report_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
     let plain = Path::new(name).file_name().is_some_and(|n| n == name);
-    if !plain || !name.ends_with(SUFFIX) {
+    if !plain || !is_report(name) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "not a crash report name",
@@ -94,6 +101,7 @@ mod tests {
     fn only_plain_report_names_resolve() {
         let dir = Path::new("/tmp/dumps");
         assert!(report_path(dir, "app-panic.sismo").is_ok());
+        assert!(report_path(dir, "app-sigsegv-crash.sismo").is_ok());
         assert!(report_path(dir, "../app-panic.sismo").is_err());
         assert!(report_path(dir, "app-export.sismo").is_err());
         assert!(report_path(dir, "/etc/app-panic.sismo").is_err());

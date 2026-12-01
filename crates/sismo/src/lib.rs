@@ -23,6 +23,8 @@ mod collector;
 mod config;
 mod crash;
 mod device;
+#[cfg(all(feature = "crash", any(unix, windows)))]
+mod fatal;
 mod handle;
 mod panic;
 mod registry;

@@ -14,6 +14,9 @@ pub(crate) struct RingBuffer {
     chunks: VecDeque<(u64, Arc<Chunk>)>,
     bytes: usize,
     capacity: usize,
+    /// Every definition known when the last chunk was sealed, refreshed
+    /// whenever new ones arrive: a crash handler cannot build it then.
+    snapshot: Option<Arc<Chunk>>,
 }
 
 impl RingBuffer {
@@ -22,6 +25,7 @@ impl RingBuffer {
             chunks: VecDeque::new(),
             bytes: 0,
             capacity,
+            snapshot: None,
         }
     }
 
@@ -35,6 +39,11 @@ impl RingBuffer {
         }
     }
 
+    /// New definitions were sealed: keep a snapshot that includes them.
+    pub fn refresh_snapshot(&mut self) {
+        self.snapshot = snapshot_chunk().map(Arc::new);
+    }
+
     pub fn bytes(&self) -> usize {
         self.bytes
     }
@@ -43,6 +52,15 @@ impl RingBuffer {
     #[cfg(feature = "net")]
     pub fn history(&self) -> Vec<(u64, Arc<Chunk>)> {
         self.chunks.iter().cloned().collect()
+    }
+
+    /// The snapshot and then every chunk held, as raw chunk bytes, in file
+    /// order. Allocates nothing.
+    pub fn raw_chunks(&self) -> impl Iterator<Item = &[u8]> {
+        self.snapshot
+            .iter()
+            .map(|chunk| chunk.as_bytes())
+            .chain(self.chunks.iter().map(|(_, chunk)| chunk.as_bytes()))
     }
 
     /// Writes the held history as a standalone `.sismo` file.

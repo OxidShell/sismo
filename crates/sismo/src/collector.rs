@@ -41,6 +41,8 @@ pub(crate) struct Collector {
     pending: Encoder,
     opened: Instant,
     seq: u64,
+    /// Definitions went into the pending chunk since the last seal.
+    definitions_changed: bool,
     #[cfg(feature = "alloc")]
     heap_sampled: Instant,
 }
@@ -54,6 +56,8 @@ impl Collector {
             pending: Encoder::with_capacity(SEAL_BYTES),
             opened: Instant::now(),
             seq: 0,
+            // The first chunk sealed also takes the first snapshot.
+            definitions_changed: true,
             #[cfg(feature = "alloc")]
             heap_sampled: Instant::now(),
         }
@@ -150,9 +154,14 @@ impl Collector {
     }
 
     fn append_definitions(&mut self) {
-        for record in registry().take_pending() {
+        let pending = registry().take_pending();
+        if pending.is_empty() {
+            return;
+        }
+        for record in pending {
             record.encode(&mut self.pending);
         }
+        self.definitions_changed = true;
     }
 
     fn seal(&mut self) {
@@ -169,7 +178,11 @@ impl Collector {
         self.seq += 1;
         let seq = self.seq;
         if let Some(ring) = &self.ring {
-            crate::sink::lock(ring).push(seq, Arc::clone(&chunk));
+            let mut ring = crate::sink::lock(ring);
+            ring.push(seq, Arc::clone(&chunk));
+            if std::mem::take(&mut self.definitions_changed) {
+                ring.refresh_snapshot();
+            }
         }
         self.sinks.retain_mut(|sink| sink.write(seq, &chunk));
     }

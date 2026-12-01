@@ -56,6 +56,8 @@ pub struct Config {
     #[cfg(feature = "net")]
     pub(crate) live: Option<LiveConfig>,
     pub(crate) capture_panics: bool,
+    #[cfg(feature = "crash")]
+    pub(crate) capture_crashes: bool,
     pub(crate) capture_stdio: bool,
     pub(crate) queue_batches: usize,
     pub(crate) app_crates: Vec<String>,
@@ -80,6 +82,8 @@ impl Config {
             #[cfg(feature = "net")]
             live: None,
             capture_panics: true,
+            #[cfg(feature = "crash")]
+            capture_crashes: false,
             capture_stdio: false,
             queue_batches: 4096,
             app_crates: Vec::new(),
@@ -186,6 +190,19 @@ impl Config {
     #[must_use]
     pub fn capture_panics(mut self, enabled: bool) -> Self {
         self.capture_panics = enabled;
+        self
+    }
+
+    /// Also dumps the flight recorder when the process dies on a fatal
+    /// signal (`SIGSEGV`, `SIGBUS`, `SIGILL`, `SIGFPE`, `SIGABRT`) or an
+    /// unhandled Windows exception, as `<stem>-<what>-crash.sismo` in the
+    /// dump directory; the handler found before runs afterwards (the
+    /// core dump or crash dialog still happens). Needs a flight recorder
+    /// and a dump directory; off by default.
+    #[cfg(feature = "crash")]
+    #[must_use]
+    pub const fn capture_crashes(mut self, enabled: bool) -> Self {
+        self.capture_crashes = enabled;
         self
     }
 
